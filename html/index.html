@@ -6,7 +6,7 @@
   <title>PIXEL MAYHEM – 2D Side-Scrolling Co-op Arcade Shooter</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -29,8 +29,12 @@
         </div>
 
         <div class="hud-center">
-          <div class="hud-pill"><small>WORLD</small><strong id="hudWorld">Egypt</strong></div>
-          <div class="hud-pill"><small>WEAPON</small><strong id="hudWeapon">🫧 LV.1</strong></div>
+          <div class="hud-pill"><small>MISSION</small><strong id="hudWorld">Egypt</strong></div>
+          <div class="hud-pill wpn-pill">
+            <img id="hudWeaponImg" class="pixel-img hud-wpn-img" src="" alt="Weapon" />
+            <div><small>WEAPON</small><strong id="hudWeapon">LV.1</strong></div>
+          </div>
+          <div class="hud-pill"><small>STAGE</small><div class="stage-prog-track"><div id="hudStageFill" class="stage-prog-fill" style="width:0%"></div></div></div>
           <div class="hud-pill"><small>KILLS</small><strong id="hudKills">0</strong></div>
           <div class="hud-pill score"><small>SCORE</small><strong id="hudScore">0</strong></div>
         </div>
@@ -218,6 +222,7 @@
   <script src="js/config.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/sprites.js"></script>
+  <script src="js/worlds.js"></script>
   <script src="js/net.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/ui.js"></script>

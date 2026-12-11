@@ -59,6 +59,8 @@ window.PMEngine = (() => {
   let enemies = [];
   let boss = null;
   let whipArcs = [];
+  let puddles = [];
+  let muzzleFlashes = [];
   let tsunamiWave = null;
   let comboBanner = { text: "", color: "#ffe600", timer: 0 };
 
@@ -66,6 +68,8 @@ window.PMEngine = (() => {
   let kills = 0;
   let damageDealt = 0;
   let runTime = 0;
+  let menuTime = 0;
+  let hitStopTimer = 0;
   let wave = 1;
   let survivalTimer = 0;
   let shakeTime = 0;
@@ -159,6 +163,8 @@ window.PMEngine = (() => {
     pickups = [];
     enemies = [];
     whipArcs = [];
+    puddles = [];
+    muzzleFlashes = [];
     boss = null;
     tsunamiWave = null;
 
@@ -342,8 +348,9 @@ window.PMEngine = (() => {
     const lvl = p.weaponLevel || 1;
     const dmgMult = (p.charDef ? (p.charDef.dmgMult || 1) : 1) * (1 + (lvl - 1) * 0.18);
     const dir = p.facing;
-    const sx = p.x + dir * 22;
+    const sx = p.x + dir * 24;
     const sy = p.y - (p.crouching ? -4 : 6);
+    muzzleFlashes.push({ x: sx, y: sy, color: wpn.color, r: 12, life: 0.08 });
 
     if (!isRemote) {
       p.fireCd = wpn.fireRate * (p.charDef.fireRateMult || 1) * Math.max(0.62, 1 - (lvl - 1) * 0.07);
@@ -536,6 +543,7 @@ window.PMEngine = (() => {
 
     if (boss.hp <= boss.maxHp * 0.5 && boss.phase === 1) {
       boss.phase = 2;
+      hitStopTimer = 0.06;
       triggerShake(14, 0.5);
       spawnText(boss.x, boss.y - 68, "PHASE 2 ENRAGED!!", "#ff2a55", 19, 1.5);
     }
@@ -575,6 +583,7 @@ window.PMEngine = (() => {
       props.splice(idx, 1);
       AUDIO.explode();
       if (pr.kind === "barrel") {
+        hitStopTimer = 0.045;
         triggerShake(12, 0.35);
         explodePixels(pr.x, pr.y, ["#ff2a55", "#ff7a00", "#ffe600", "#ffffff"], 32, 260);
         spawnText(pr.x, pr.y - 24, "BOOM!!", "#ff7a00", 16);
@@ -646,7 +655,15 @@ window.PMEngine = (() => {
   }
 
   function update(dt) {
+    if (state === "menu") {
+      menuTime += dt;
+      return;
+    }
     if (state !== "playing" || !player) return;
+    if (hitStopTimer > 0) {
+      hitStopTimer = Math.max(0, hitStopTimer - dt);
+      return;
+    }
     runTime += dt;
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (damageFlash > 0) damageFlash = Math.max(0, damageFlash - dt);
@@ -779,10 +796,24 @@ window.PMEngine = (() => {
       if (tsunamiWave.x > tsunamiWave.endX) tsunamiWave = null;
     }
 
-    // Update Whip Arcs
+    // Update Whip Arcs, Muzzle Flashes & Water Puddles
     for (let i = whipArcs.length - 1; i >= 0; i--) {
       whipArcs[i].life -= dt;
       if (whipArcs[i].life <= 0) whipArcs.splice(i, 1);
+    }
+    for (let i = muzzleFlashes.length - 1; i >= 0; i--) {
+      muzzleFlashes[i].life -= dt;
+      if (muzzleFlashes[i].life <= 0) muzzleFlashes.splice(i, 1);
+    }
+    for (let i = puddles.length - 1; i >= 0; i--) {
+      const pd = puddles[i];
+      pd.life -= dt;
+      enemies.forEach((e) => {
+        if (!e.flying && Math.abs(e.x - pd.x) < pd.w / 2 && Math.abs(e.y + e.r - GROUND_Y) < 12) {
+          e.slowTimer = Math.max(e.slowTimer, 0.5);
+        }
+      });
+      if (pd.life <= 0) puddles.splice(i, 1);
     }
 
     // Update Enemies (Host or Single-player runs AI)
@@ -934,8 +965,11 @@ window.PMEngine = (() => {
       b.y += b.vy * dt;
 
       if (b.y >= GROUND_Y) {
-        if (b.kind === "water" || b.kind === "missile") {
-          explodePixels(b.x, GROUND_Y, [b.color, "#ffffff"], 8, 120);
+        if (b.kind === "water") {
+          explodePixels(b.x, GROUND_Y, ["#00f5ff", "#ffffff"], 8, 120);
+          if (puddles.length < 14) puddles.push({ x: b.x, w: 54, life: 4.5 });
+        } else if (b.kind === "missile") {
+          explodePixels(b.x, GROUND_Y, ["#ff7a00", "#ffe600", "#ffffff"], 14, 160);
         }
         b.active = false;
         continue;
@@ -1069,6 +1103,7 @@ window.PMEngine = (() => {
       weapon: wpn,
       weaponLevel: player.weaponLevel,
       worldName: world.shortName,
+      progress: Math.min(1, player.x / Math.max(1, stageWidth - 300)),
       mode,
       wave,
       score: Math.round(score),
@@ -1122,13 +1157,21 @@ window.PMEngine = (() => {
       ctx.translate((Math.random() - 0.5) * shakeAmp * 2, (Math.random() - 0.5) * shakeAmp * 2);
     }
 
-    renderParallax();
+    window.PMWorlds.renderBackground(ctx, world, state === "menu" ? menuTime * 55 : camX, state === "menu" ? menuTime : runTime, VIEW_W, VIEW_H, GROUND_Y);
 
     if (state === "menu") {
-      ctx.fillStyle = world.groundTop;
-      ctx.fillRect(0, GROUND_Y, VIEW_W, 12);
-      ctx.fillStyle = world.groundBody;
-      ctx.fillRect(0, GROUND_Y + 12, VIEW_W, VIEW_H - GROUND_Y);
+      window.PMWorlds.renderTerrain(ctx, world, VIEW_W, VIEW_H, GROUND_Y, menuTime);
+      // Animated 4-Hero Parade Showcase on Main Menu!
+      const ids = ["skinny", "belly", "kid", "badass"];
+      const wpns = ["bubble", "missile", "water", "whip"];
+      ids.forEach((id, idx) => {
+        const hx = ((menuTime * 85 + idx * 140) % (VIEW_W + 180)) - 90;
+        const pose = Math.floor(menuTime * 8 + idx) % 2 === 0 ? "run1" : "run2";
+        const sp = SPRITES.getCharSprite(id, "default", pose);
+        const wsp = SPRITES.get(`wpn_${wpns[idx]}`);
+        if (sp) ctx.drawImage(sp, Math.round(hx - sp.width / 2), Math.round(GROUND_Y - sp.height));
+        if (wsp && sp) ctx.drawImage(wsp, Math.round(hx + 8), Math.round(GROUND_Y - sp.height * 0.56));
+      });
       ctx.restore();
       return;
     }
@@ -1137,21 +1180,24 @@ window.PMEngine = (() => {
     ctx.save();
     ctx.translate(-Math.round(camX), 0);
 
-    // Ground & Platforms
-    ctx.fillStyle = world.groundTop;
-    ctx.fillRect(0, GROUND_Y, stageWidth, 12);
-    ctx.fillStyle = world.groundBody;
-    ctx.fillRect(0, GROUND_Y + 12, stageWidth, VIEW_H - GROUND_Y);
+    // Detailed Pixel Block Ground & Platforms
+    window.PMWorlds.renderTerrain(ctx, world, stageWidth, VIEW_H, GROUND_Y, runTime);
 
     platforms.forEach((pl) => {
+      ctx.fillStyle = "#14110f";
+      ctx.fillRect(pl.x - 2, pl.y - 2, pl.w + 4, pl.h + 4);
       ctx.fillStyle = world.groundTop;
       ctx.fillRect(pl.x, pl.y, pl.w, 6);
       ctx.fillStyle = world.groundBody;
       ctx.fillRect(pl.x, pl.y + 6, pl.w, pl.h - 6);
-      ctx.strokeStyle = "#ffffff";
-      ctx.globalAlpha = 0.25;
-      ctx.strokeRect(pl.x, pl.y, pl.w, pl.h);
-      ctx.globalAlpha = 1;
+    });
+
+    // Water Puddles
+    puddles.forEach((pd) => {
+      ctx.fillStyle = "rgba(56, 189, 248, 0.7)";
+      ctx.fillRect(pd.x - pd.w / 2, GROUND_Y - 4, pd.w, 6);
+      ctx.fillStyle = "#e0f2fe";
+      ctx.fillRect(pd.x - pd.w / 3, GROUND_Y - 3, pd.w / 3, 2);
     });
 
     // Hazards
@@ -1166,32 +1212,31 @@ window.PMEngine = (() => {
       if (sp) ctx.drawImage(sp, Math.round(pr.x - sp.width / 2), Math.round(pr.y - sp.height / 2));
     });
 
-    // Pickups
+    // Pixel Art Pickups (NO emojis!)
     pickups.forEach((pk) => {
-      ctx.fillStyle = pk.color;
-      ctx.globalAlpha = 0.28;
-      ctx.beginPath(); ctx.arc(pk.x, pk.y, 16, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.font = "18px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(pk.icon, pk.x, pk.y);
+      const psp = SPRITES.get(`pk_${pk.kind}`);
+      const bob = Math.sin(runTime * 7 + pk.x) * 3;
+      if (psp) {
+        ctx.drawImage(psp, Math.round(pk.x - psp.width / 2), Math.round(pk.y - psp.height / 2 + bob));
+      }
     });
 
-    // Enemies
+    // Animated 2-Frame Enemies
+    const animF = Math.floor(runTime * 7) % 2;
     enemies.forEach((e) => {
       ctx.save();
       ctx.translate(e.x, e.y);
       ctx.rotate(e.rot || 0);
-      const sp = SPRITES.get(`en_${e.type}`);
+      const sp = SPRITES.get(`en_${e.type}_${animF}`);
       if (sp) {
         if (e.hitFlash > 0) ctx.filter = "brightness(2.2)";
+        ctx.scale(e.facing || 1, 1);
         ctx.drawImage(sp, -sp.width / 2, -sp.height / 2);
       }
       ctx.filter = "none";
       if (e.bubbledTimer > 0) {
         ctx.strokeStyle = "#7dd3fc";
-        ctx.fillStyle = "rgba(125, 211, 252, 0.35)";
+        ctx.fillStyle = "rgba(125, 211, 252, 0.38)";
         ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.arc(0, 0, e.r + 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
@@ -1215,13 +1260,25 @@ window.PMEngine = (() => {
 
     // Remote Co-op Teammates
     mp.peers.forEach((pr) => {
-      drawHero(pr.x, pr.y, pr.charId, pr.skinId, pr.facing, pr.grounded, pr.moving, pr.downed, pr.name, false);
+      const wId = (DATA.WEAPONS[pr.weaponIdx || 0] || DATA.WEAPONS[0]).id;
+      drawHero(pr.x, pr.y, pr.charId, pr.skinId, wId, pr.facing, pr.grounded, pr.moving, 0, pr.downed, pr.name, false);
     });
 
     // Local Player
     if (player) {
-      drawHero(player.x, player.y, player.charId, player.skinId, player.facing, player.grounded, Math.abs(player.vx) > 10, player.downed, player.name, true);
+      drawHero(player.x, player.y, player.charId, player.skinId, getWeapon().id, player.facing, player.grounded, Math.abs(player.vx) > 10, player.recoil, player.downed, player.name, true);
     }
+
+    // Muzzle Flashes
+    muzzleFlashes.forEach((mf) => {
+      ctx.save();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(mf.x, mf.y, mf.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = mf.color;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+    });
 
     // Whip Arcs
     whipArcs.forEach((w) => {
@@ -1312,23 +1369,37 @@ window.PMEngine = (() => {
     ctx.restore();
   }
 
-  function drawHero(x, y, charId, skinId, facing, grounded, moving, downed, name, isLocal) {
+  function drawHero(x, y, charId, skinId, weaponId, facing, grounded, moving, recoil, downed, name, isLocal) {
     ctx.save();
     ctx.translate(x, y);
-    const pose = !grounded ? "jump" : (moving && Math.floor(runTime * 10) % 2 === 0 ? "run" : "idle");
+    let pose = "idle";
+    if (!grounded) pose = "jump";
+    else if (recoil > 0.35) pose = "shoot";
+    else if (moving) pose = Math.floor(runTime * 10) % 2 === 0 ? "run1" : "run2";
+
     const sp = SPRITES.getCharSprite(charId || "skinny", skinId || "default", pose);
+    const wsp = SPRITES.get(`wpn_${weaponId || "bubble"}`);
     if (sp) {
       ctx.save();
       if (isLocal && player.invuln > 0 && Math.floor(runTime * 20) % 2 === 0) ctx.globalAlpha = 0.5;
       if (downed) ctx.rotate(Math.PI / 2);
       ctx.scale(facing || 1, 1);
+      // Ground shadow
+      ctx.fillStyle = "rgba(0,0,0,0.32)";
+      ctx.fillRect(-14, sp.height / 2 - 4, 28, 6);
       ctx.drawImage(sp, -sp.width / 2, -sp.height / 2);
+      if (wsp && !downed) {
+        const kickX = -(recoil || 0) * 5;
+        ctx.drawImage(wsp, 4 + kickX, -6);
+      }
       ctx.restore();
     }
     ctx.font = `700 12px "Chakra Petch", sans-serif`;
     ctx.textAlign = "center";
-    ctx.fillStyle = downed ? "#ff2a55" : (isLocal ? "#ffe600" : "#00f5ff");
-    ctx.fillText(downed ? `${name} [F: CỨU]` : name, 0, -34);
+    ctx.fillStyle = "#14110f";
+    ctx.fillText(downed ? `${name} [F: CỨU]` : name, 1, -35);
+    ctx.fillStyle = downed ? "#ef4444" : (isLocal ? "#facc15" : "#38bdf8");
+    ctx.fillText(downed ? `${name} [F: CỨU]` : name, 0, -36);
     ctx.restore();
   }
 

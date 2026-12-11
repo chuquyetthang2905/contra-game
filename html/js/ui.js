@@ -101,7 +101,7 @@
       const card = document.createElement("div");
       card.className = `card ${sel ? "selected" : ""}`;
       card.innerHTML = `
-        <div style="font-size:2.2rem">${w.icon}</div>
+        <img class="pixel-img wpn-card-img" src="${SPRITES.getWeaponDataURL(w.id, true)}" alt="${w.name}" />
         <h4>${w.name}</h4>
         <p>${w.category}</p>
         <div class="stats">SPECIAL: ${w.specialName}</div>
@@ -330,7 +330,11 @@
       document.getElementById("hudEnergyFill").style.width = `${h.energy}%`;
 
       document.getElementById("hudWorld").textContent = h.mode === "survival" ? `WAVE ${h.wave}` : h.worldName;
-      document.getElementById("hudWeapon").textContent = `${h.weapon.icon} LV.${h.weaponLevel}`;
+      const wImg = document.getElementById("hudWeaponImg");
+      if (wImg) wImg.src = SPRITES.getWeaponDataURL(h.weapon.id, true);
+      document.getElementById("hudWeapon").textContent = `LV.${h.weaponLevel}`;
+      const stFill = document.getElementById("hudStageFill");
+      if (stFill) stFill.style.width = `${Math.round((h.progress || 0) * 100)}%`;
       document.getElementById("hudKills").textContent = h.kills;
       document.getElementById("hudScore").textContent = h.score.toLocaleString();
 
