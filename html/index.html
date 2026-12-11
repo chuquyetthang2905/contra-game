@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PIXEL MAYHEM – 2D Side-Scrolling Co-op Arcade Shooter</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="pm-shell">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- IN-GAME HUD -->
+    <header id="hud" class="hud hidden">
+      <div class="hud-top">
+        <div class="hud-hero-card">
+          <img id="hudPortrait" class="pixel-img hud-portrait" src="" alt="Hero" />
+          <div class="hud-bars">
+            <div class="bar-line"><span>HP</span><b id="hudHpTxt">100/100</b></div>
+            <div class="bar-track"><div id="hudHpFill" class="bar-fill hp-fill" style="width:100%"></div></div>
+            <div class="bar-line"><span>ARMOR</span><b id="hudArmorTxt">20</b></div>
+            <div class="bar-track"><div id="hudArmorFill" class="bar-fill armor-fill" style="width:100%"></div></div>
+            <div class="bar-line"><span>SPECIAL [K]</span><b id="hudEnergyTxt">60%</b></div>
+            <div class="bar-track"><div id="hudEnergyFill" class="bar-fill energy-fill" style="width:60%"></div></div>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div class="hud-pill"><small>WORLD</small><strong id="hudWorld">Egypt</strong></div>
+          <div class="hud-pill"><small>WEAPON</small><strong id="hudWeapon">🫧 LV.1</strong></div>
+          <div class="hud-pill"><small>KILLS</small><strong id="hudKills">0</strong></div>
+          <div class="hud-pill score"><small>SCORE</small><strong id="hudScore">0</strong></div>
+        </div>
+
+        <div class="hud-right">
+          <div id="teamHud" class="team-hud"></div>
+          <button id="hudPauseBtn" class="arc-btn mini" type="button">⏸ ESC</button>
+        </div>
+      </div>
+
+      <!-- Boss HP Bar -->
+      <div id="bossHud" class="boss-hud hidden">
+        <div class="boss-hud-head">
+          <span id="bossHudName">THE PHARAOH DESTROYER</span>
+          <span id="bossHudHp">1150/1150</span>
+        </div>
+        <div class="boss-hud-track"><div id="bossHudFill" class="boss-hud-fill" style="width:100%"></div></div>
+      </div>
+
+      <!-- Mobile / Quick Touch Controls -->
+      <div class="mobile-bar">
+        <div class="mobile-group">
+          <button id="btnLeft" class="touch-btn" type="button">◀</button>
+          <button id="btnRight" class="touch-btn" type="button">▶</button>
+        </div>
+        <div class="mobile-group">
+          <button id="btnJump" class="touch-btn" type="button">JUMP</button>
+          <button id="btnShoot" class="touch-btn fire" type="button">SHOOT</button>
+          <button id="btnSpecial" class="touch-btn spec" type="button">SPECIAL</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN MENU -->
+    <section id="mainMenu" class="overlay">
+      <div class="panel menu-panel">
+        <div class="kicker">2D SIDE-SCROLLING SHOOTER • 2–4P ONLINE CO-OP ARCADE</div>
+        <h1 class="pm-logo">PIXEL MAYHEM</h1>
+        <div class="quick-profile">
+          <input id="playerNameInput" type="text" maxlength="16" placeholder="Nhập tên chiến binh..." />
+          <div id="loadoutSummary" class="loadout-summary">THE SKINNY GIANT • 🫧 BUBBLE BLASTER • World 01</div>
+        </div>
+        <div class="btn-stack">
+          <button id="btnPlayCampaign" class="arc-btn pink lg" type="button">▶ PLAY CAMPAIGN</button>
+          <button id="btnOnlineCoop" class="arc-btn cyan lg" type="button">🌐 ONLINE CO-OP (2–4 PLAYERS)</button>
+          <button id="btnPlaySurvival" class="arc-btn yellow" type="button">🔥 SURVIVAL MODE</button>
+          <div class="btn-row-2">
+            <button id="btnSelectHero" class="arc-btn purple" type="button">👤 HERO & WEAPON</button>
+            <button id="btnSelectWorld" class="arc-btn green" type="button">🗺️ WORLD SELECT</button>
+          </div>
+          <div class="btn-row-2">
+            <button id="btnScores" class="arc-btn yellow" type="button">🏆 RANKINGS</button>
+            <button id="btnSettings" class="arc-btn" type="button">⚙ SETTINGS</button>
+          </div>
+        </div>
+        <div class="ctrl-bar">
+          <span><b>A/D</b> Chạy</span><span><b>W/Space</b> Nhảy</span><span><b>S</b> Cúi</span>
+          <span><b>J</b> Bắn</span><span><b>K</b> Special</span><span><b>Q/E</b> Đổi Súng</span><span><b>F</b> Cứu đồng đội</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- HERO, SKIN & WEAPON SELECTION -->
+    <section id="heroModal" class="overlay hidden">
+      <div class="panel wide-panel">
+        <div class="modal-head">
+          <h2>👤 CHỌN NHÂN VẬT • SKIN • VŨ KHÍ</h2>
+          <button class="arc-btn mini" data-close-menu type="button">← MENU</button>
+        </div>
+        <h3 class="sub-h">1. Chọn 1 trong 4 Nhân Vật (khác hẳn vóc dáng & chỉ số)</h3>
+        <div id="heroGrid" class="grid-4"></div>
+        <h3 class="sub-h">2. Chọn Trang Phục (Skin)</h3>
+        <div id="skinRow" class="skin-row"></div>
+        <h3 class="sub-h">3. Chọn Vũ Khí Khởi Đầu</h3>
+        <div id="weaponGrid" class="grid-4"></div>
+      </div>
+    </section>
+
+    <!-- WORLD SELECTION -->
+    <section id="worldModal" class="overlay hidden">
+      <div class="panel wide-panel">
+        <div class="modal-head">
+          <h2>🗺️ 4 MAJOR WORLDS & BOSSES</h2>
+          <button class="arc-btn mini" data-close-menu type="button">← MENU</button>
+        </div>
+        <div id="worldGrid" class="grid-2"></div>
+      </div>
+    </section>
+
+    <!-- ONLINE CO-OP LOBBY -->
+    <section id="coopModal" class="overlay hidden">
+      <div class="panel wide-panel">
+        <div class="modal-head">
+          <h2>🌐 ONLINE CO-OP LOBBY (2–4 PLAYERS)</h2>
+          <button id="btnLeaveCoop" class="arc-btn mini" type="button">← MENU</button>
+        </div>
+        <div id="coopConnectStatus" class="coop-status">Đang kết nối WebSocket server...</div>
+
+        <div id="coopEntryBox" class="coop-entry">
+          <button id="btnCreateRoom" class="arc-btn pink lg" type="button">➕ TẠO PHÒNG RIÊNG</button>
+          <div class="join-row">
+            <input id="roomCodeInput" type="text" maxlength="6" placeholder="Nhập mã phòng (VD: AB12)" />
+            <button id="btnJoinRoom" class="arc-btn cyan" type="button">🚪 VÀO PHÒNG</button>
+          </div>
+          <p class="coop-tip">Mẹo: Mở thêm tab trình duyệt khác (hoặc gửi link EC2 cho bạn bè) và nhập cùng Mã Phòng để chơi Co-op 2–4 người thực tế!</p>
+        </div>
+
+        <div id="coopRoomBox" class="coop-room hidden">
+          <div class="room-header">
+            <div>MÃ PHÒNG: <strong id="lobbyRoomCode" class="room-code">----</strong></div>
+            <div class="room-selects">
+              <select id="lobbyWorldSelect" class="arc-select"></select>
+              <select id="lobbyModeSelect" class="arc-select">
+                <option value="campaign">Campaign</option>
+                <option value="survival">Survival Mode</option>
+              </select>
+            </div>
+          </div>
+          <div id="lobbyPlayersGrid" class="grid-4"></div>
+          <div class="lobby-actions">
+            <button id="btnReadyToggle" class="arc-btn green" type="button">✔ READY</button>
+            <button id="btnHostStart" class="arc-btn pink lg hidden" type="button">🚀 BẮT ĐẦU GAME!</button>
+          </div>
+          <p class="coop-tip">🔥 Co-op Combo: Khi 2–4 người cùng bấm <b>K (Special)</b> gần nhau sẽ kích hoạt <b>Siêu Combo Đồng Đội</b>! Bấm <b>F</b> gần đồng đội bị hạ để cứu sống!</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- LEADERBOARD -->
+    <section id="scoreModal" class="overlay hidden">
+      <div class="panel">
+        <div class="modal-head">
+          <h2>🏆 BẢNG XẾP HẠNG</h2>
+          <button class="arc-btn mini" data-close-menu type="button">← MENU</button>
+        </div>
+        <div id="scoreList" class="score-list"></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="settingsModal" class="overlay hidden">
+      <div class="panel">
+        <div class="modal-head">
+          <h2>⚙ SETTINGS</h2>
+          <button class="arc-btn mini" data-close-menu type="button">← MENU</button>
+        </div>
+        <div class="settings-list">
+          <label class="set-row"><span>🔊 Hiệu ứng âm thanh (SFX)</span><input id="optSfx" type="checkbox" checked /></label>
+          <label class="set-row"><span>🎵 Nhạc nền Chiptune (BGM)</span><input id="optBgm" type="checkbox" checked /></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAUSE -->
+    <section id="pauseModal" class="overlay hidden">
+      <div class="panel">
+        <h2>⏸ PAUSED</h2>
+        <div class="btn-stack">
+          <button id="btnResume" class="arc-btn cyan" type="button">▶ RESUME</button>
+          <button id="btnPauseMenu" class="arc-btn pink" type="button">🏠 MAIN MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULTS SCREEN -->
+    <section id="resultModal" class="overlay hidden">
+      <div class="panel">
+        <h2 id="resTitle" class="res-title">🏆 VICTORY!</h2>
+        <p id="resSub" class="res-sub"></p>
+        <div class="res-stats">
+          <div><small>SCORE</small><strong id="resScore">0</strong></div>
+          <div><small>TIME</small><strong id="resTime">00:00</strong></div>
+          <div><small>KILLS</small><strong id="resKills">0</strong></div>
+          <div><small>DAMAGE</small><strong id="resDmg">0</strong></div>
+        </div>
+        <div class="btn-stack">
+          <button id="btnNextWorld" class="arc-btn green lg hidden" type="button">➡ NEXT WORLD</button>
+          <button id="btnRetryStage" class="arc-btn pink" type="button">↺ PLAY AGAIN</button>
+          <button id="btnResMenu" class="arc-btn cyan" type="button">🏠 MAIN MENU</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
